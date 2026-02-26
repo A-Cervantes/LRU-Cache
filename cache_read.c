@@ -147,7 +147,9 @@ void process_dm(struct Payload *info, int address_id, struct Metadata direct_map
 {
   if (verbose)
   {
-    printf("Loaded values in info | Value in tag --> %x | Value in set -> %x | \n", info->set, info->tag);
+    printf("State of set 0x%x: \n", info->set); 
+    struct Metadata *acquire_line = &direct_mapped[info->set][0];
+    printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", 0, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
   }
 
   struct Metadata *acquire_line = &direct_mapped[info->set][0];
@@ -172,17 +174,19 @@ void process_dm(struct Payload *info, int address_id, struct Metadata direct_map
   }
 
   acquire_line->last_used = address_id;
-  printf("Setting the last used to --> %d \n", acquire_line->last_used);
+
+  if (verbose)
+  {
+    printf("Setting the last used to --> %d \n", acquire_line->last_used);
+  }
 }
 
 void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_associative[LINES/2][2])
 {
   if (verbose)
   {
-    printf("Loaded values in info | Value in tag --> 0x%x | Value in set -> 0x%x | \n\n", info->tag, info->set);
+    printf("State of set 0x%x: \n", info->set);
   }
-
-  printf("State of set 0x%x: \n", info->set);
 
   //Set up the ranks for the current row
   for (int i = 0; i < 2; i++)
@@ -192,7 +196,10 @@ void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_
     //If cache is already set up, I wont set up default again
     if (!two_way_associative[info->set][0].valid) acquire_line->rank = i; //Set up the rank
     
-    printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    if (verbose)
+    {
+      printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    }
   }
 
   for (int i = 0; i < 2; i++)
@@ -227,7 +234,11 @@ void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_
   }
 
   //If we can't find anything than we have to evict  
-  printf("Miss! | Cache if full ===> Time to evict a line! | ");
+
+  if (verbose)
+  { 
+    printf("Miss! | Cache if full ===> Time to evict a line! | ");
+  }
 
   for (int i = 0; i < 2; i++)
   {
@@ -235,7 +246,11 @@ void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_
 
     if (find_lru->rank == 0)
     {
-      printf("Evicting line --> 0x%x | Last touch is now --> %d | \n", i, address_id);
+      if (verbose)
+      {
+        printf("Evicting line --> 0x%x | Last touch is now --> %d | \n", i, address_id);
+      }
+
       find_lru->tag = info->tag;
       find_lru->last_used = address_id;
       update_ranking(two_way_associative, 2, i, info->set);
@@ -251,10 +266,8 @@ void process_4wsa(struct Payload *info, int address_id, struct Metadata four_way
 {
   if (verbose)
   {
-    printf("Loaded values in info | Value in tag --> 0x%x | Value in set -> 0x%x | \n\n", info->tag, info->set);
+    printf("State of set 0x%x: \n", info->set);
   }
-
-  printf("State of set 0x%x: \n", info->set);
 
   //Set up the ranks for the current row
   for (int i = 0; i < 4; i++)
@@ -264,7 +277,10 @@ void process_4wsa(struct Payload *info, int address_id, struct Metadata four_way
     //If cache is already set up, I wont set up default again
     if (!four_way_associative[info->set][0].valid) acquire_line->rank = i; //Set up the rank
     
-    printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    if (verbose)
+    {
+      printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    }
   }
 
   for (int i = 0; i < 4; i++)
@@ -297,8 +313,11 @@ void process_4wsa(struct Payload *info, int address_id, struct Metadata four_way
     }
   }
   //If we can't find anything than we have to evict
-    
-  printf("Miss! | Cache if full ===> Time to evict a line! | ");
+  
+  if (verbose)
+  {
+    printf("Miss! | Cache if full ===> Time to evict a line! | ");
+  } 
 
   for (int i = 0; i < 4; i++)
   {
@@ -306,7 +325,11 @@ void process_4wsa(struct Payload *info, int address_id, struct Metadata four_way
 
     if (find_lru->rank == 0)
     {
-      printf("Evicting line --> 0x%x | Last touch is now -> %d | ", i, address_id);
+      if (verbose)
+      {
+        printf("Evicting line --> 0x%x | Last touch is now -> %d | ", i, address_id);
+      }
+
       find_lru->tag = info->tag;
       find_lru->last_used = address_id;
       update_ranking_4(four_way_associative, 4, i, info->set);
@@ -320,11 +343,10 @@ void process_4wsa(struct Payload *info, int address_id, struct Metadata four_way
 
 void process_fa(struct Payload *info, int address_id, struct Metadata fully_associative[LINES])
 {
- if (verbose)
+  if (verbose)
   {
-    printf("Loaded values in info | Value in tag --> 0x%x | Value in set -> 0x%x | \n\n", info->tag, info->set);
+    printf("Current state of set 0x%x: \n", info->set);
   }
-
   //Set up the ranks for the current row
   for (int i = 0; i < LINES; i++)
   {
@@ -332,8 +354,10 @@ void process_fa(struct Payload *info, int address_id, struct Metadata fully_asso
 
     //If cache is already set up, I wont set up default again
     if (!fully_associative[0].valid) acquire_line->rank = i; //Set up the rank
-    
-    printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    if (verbose)
+    {
+      printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    }
   }
 
   for (int i = 0; i < LINES; i++)
@@ -370,8 +394,10 @@ void process_fa(struct Payload *info, int address_id, struct Metadata fully_asso
     }
 
   //If we can't find anything than we have to evict
-    
-  printf("Miss! | Cache if full ===> Time to evict a line! | ");
+  if (verbose)
+  {
+    printf("Miss! | Cache if full ===> Time to evict a line! | ");
+  }
 
   for (int i = 0; i < LINES; i++)
   {
@@ -379,7 +405,10 @@ void process_fa(struct Payload *info, int address_id, struct Metadata fully_asso
 
     if (find_lru->rank == 0)
     {
-      printf("Evicting line --> 0x%x | Last touch is now -> %d | ", i, address_id);
+      if (verbose)
+      {
+        printf("Evicting line --> 0x%x | Last touch is now -> %d | ", i, address_id);
+      }
 
       find_lru->tag = info->tag;
       find_lru->last_used = address_id;
@@ -466,6 +495,34 @@ int main (int argc, char **argv)
   //For cache approach
   char cache_op = atoi(argv[3]);
 
+  printf("Current Verbose setting --> %d\n", verbose);
+  switch (cache_op)
+  {
+    case 0:
+      printf("mode = direct mapped\n");
+      printf("64 blocks, 16 bytes in block; 64 sets, 1 line per set \n");
+      break;
+
+    case 1:
+      printf("mode = 2-way set associative \n");
+      printf("64 blocks, 16 bytes in block; 32 sets, 2 lines per set \n");
+      break;
+
+    case 2:
+      printf("mode = 4-way set associative \n");
+      printf("64 blocks, 16 bytes in block; 16 sets, 4 lines per set \n");
+      break;
+      
+    case 3:
+      printf("mode = fully associative\n");
+      printf("64 blocks, 16 bytes in block; 1 sets, 64 lines per set \n");
+      break;
+
+    default:
+      printf("Invalid cache_op was entered! \n");
+  }
+
+
   FILE *cache = fopen(filepath, "r");
   if (cache == NULL)
   {
@@ -531,6 +588,6 @@ int main (int argc, char **argv)
   printf(" \n|=============================================================================| \n");
   printf("|=============================================================================| \n");
   printf("Hits: %d; misses: %d; addresses: %d \n", hits, misses, address_id);
-
+  printf("Hit rate: %f | Miss Rate: %f \n", (double)hits/address_id, (double) misses/address_id);
   return 0;
 }
