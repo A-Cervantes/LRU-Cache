@@ -74,7 +74,7 @@ void hit_miss(unsigned char reason, int address_id, int line_num)
       break;
 
     case 2:
-      printf("\nMiss! There was a tag mismatch! I will updated the tag! Updating last used to be --> %d\n", address_id);
+      printf("\nMiss! There was a tag mismatch! I will update the tag! Updating last used to be --> %d\n", address_id);
       break;
 
     default:
@@ -96,7 +96,6 @@ void update_ranking(struct Metadata cache_map[LINES/2][2], int size, int mru, in
     
     if (i == mru) continue;
 
-    //Only update if the current val is greater than past_val, since mru will now be the highest rank
     if (past_val < current_line->rank)
     {
       current_line->rank--;
@@ -116,7 +115,6 @@ void update_ranking_4(struct Metadata cache_map[LINES/4][4], int size, int mru, 
     
     if (i == mru) continue;
 
-    //Only update if the current val is greater than past_val, since mru will now be the highest rank
     if (past_val < current_line->rank)
     {
       current_line->rank--;
@@ -136,7 +134,6 @@ void update_ranking_64(struct Metadata cache_map[LINES], int size, int mru)
     
     if (i == mru) continue;
 
-    //Only update if the current val is greater than past_val, since mru will now be the highest rank
     if (past_val < current_line->rank)
     {
       current_line->rank--;
@@ -146,14 +143,13 @@ void update_ranking_64(struct Metadata cache_map[LINES], int size, int mru)
 
 void process_dm(struct Payload *info, int address_id, struct Metadata direct_mapped[LINES][1])
 {
+  struct Metadata *acquire_line = &direct_mapped[info->set][0];
+
   if (verbose)
   {
     printf("State of set 0x%x: \n", info->set); 
-    struct Metadata *acquire_line = &direct_mapped[info->set][0];
     printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x | ", 0, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
   }
-
-  struct Metadata *acquire_line = &direct_mapped[info->set][0];
 
   if (!acquire_line->valid)
   {
@@ -175,7 +171,6 @@ void process_dm(struct Payload *info, int address_id, struct Metadata direct_map
   }
 
   acquire_line->last_used = address_id;
-
 }
 
 void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_associative[LINES/2][2])
@@ -190,7 +185,6 @@ void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_
   {
     struct Metadata *acquire_line = &two_way_associative[info->set][i];
 
-    //If cache is already set up, I wont set up default again
     if (!two_way_associative[info->set][0].valid) acquire_line->rank = i; //Set up the rank
     
     if (verbose)
@@ -271,7 +265,6 @@ void process_4wsa(struct Payload *info, int address_id, struct Metadata four_way
   {
     struct Metadata *acquire_line = &four_way_associative[info->set][i];
 
-    //If cache is already set up, I wont set up default again
     if (!four_way_associative[info->set][0].valid) acquire_line->rank = i; //Set up the rank
     
     if (verbose)
@@ -349,8 +342,8 @@ void process_fa(struct Payload *info, int address_id, struct Metadata fully_asso
   {
     struct Metadata *acquire_line = &fully_associative[i];
 
-    //If cache is already set up, I wont set up default again
     if (!fully_associative[0].valid) acquire_line->rank = i; //Set up the rank
+
     if (verbose)
     {
       printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", i, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
@@ -358,37 +351,34 @@ void process_fa(struct Payload *info, int address_id, struct Metadata fully_asso
   }
 
   for (int i = 0; i < LINES; i++)
+  {
+    //Get the current struct to see its contents
+    struct Metadata *acquire_line = &fully_associative[i];
+
+    if (!acquire_line->valid)
     {
-      //Get the current struct to see its contents
-      struct Metadata *acquire_line = &fully_associative[i];
+      hit_miss(COLD_MISS, address_id, i);
+      acquire_line->valid = true;
+      acquire_line->tag = info->tag;
+      acquire_line->last_used = address_id; 
+      update_ranking_64(fully_associative, LINES, i);
+      acquire_line->rank = 63;
+      misses++;
 
-      if (!acquire_line->valid)
-      {
-        hit_miss(COLD_MISS, address_id, i);
-        acquire_line->valid = true;
-        acquire_line->tag = info->tag;
-        acquire_line->last_used = address_id;
-      
-        update_ranking_64(fully_associative, LINES, i);
-        acquire_line->rank = 63;
-
-        misses++;
-
-        return;
-      }
-
-      else if (acquire_line->tag == info->tag)
-      {
-        hit_miss(HIT, address_id, i);
-        acquire_line->last_used = address_id;
-        update_ranking_64(fully_associative, LINES, i);
-        acquire_line->rank = 63;
-        
-        hits++;
-
-        return;
-      }
+      return;
     }
+
+    else if (acquire_line->tag == info->tag)
+    {
+      hit_miss(HIT, address_id, i);
+      acquire_line->last_used = address_id;
+      update_ranking_64(fully_associative, LINES, i);
+      acquire_line->rank = 63;
+      hits++;
+
+      return;
+    }
+  }
 
   //If we can't find anything than we have to evict
   if (verbose)
@@ -416,9 +406,7 @@ void process_fa(struct Payload *info, int address_id, struct Metadata fully_asso
       return;
     }
   }
-  
 }
-
 
 struct Payload *payload_extract(char *address, char cache_op)
 {
@@ -461,6 +449,7 @@ struct Payload *payload_extract(char *address, char cache_op)
 
     default:
         printf("Error! The cache approach is wrong! \n");
+        return NULL;
   }
 
   if (verbose)
@@ -479,6 +468,7 @@ int main (int argc, char **argv)
   {
     perror("File name not passed in! \n");
     printf("Error! Format for input --> ./a.out [filepath] [verbose] [cache approach] \n");
+    printf("| Cache Options | 0 -> Direct Mapped | 1 -> 2-way set-associative | 2 -> 4-way set-associative | 3 -> fully associative \n");
     exit(-1);
   }
 
@@ -517,6 +507,7 @@ int main (int argc, char **argv)
 
     default:
       printf("Invalid cache_op was entered! \n");
+      exit(-1);
   }
 
 
