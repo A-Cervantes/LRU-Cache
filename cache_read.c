@@ -1,5 +1,6 @@
 #include <stdio.h> //for fopen
 #include <stdlib.h> //for exit, atoi, malloc and friends, strtol
+#include <stdbool.h>
 
 //Reading from file
 #define BUFFER_SIZE 128
@@ -149,7 +150,7 @@ void process_dm(struct Payload *info, int address_id, struct Metadata direct_map
   {
     printf("State of set 0x%x: \n", info->set); 
     struct Metadata *acquire_line = &direct_mapped[info->set][0];
-    printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x \n", 0, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
+    printf("Line: 0x%x | Valid bit -> %d | Tag value -> 0x%x | last_touched = %x | current_rank -> 0x%x | ", 0, acquire_line->valid, acquire_line->tag, acquire_line->last_used, acquire_line->rank);
   }
 
   struct Metadata *acquire_line = &direct_mapped[info->set][0];
@@ -175,10 +176,6 @@ void process_dm(struct Payload *info, int address_id, struct Metadata direct_map
 
   acquire_line->last_used = address_id;
 
-  if (verbose)
-  {
-    printf("Setting the last used to --> %d \n", acquire_line->last_used);
-  }
 }
 
 void process_2wsa(struct Payload *info, int address_id, struct Metadata two_way_associative[LINES/2][2])
